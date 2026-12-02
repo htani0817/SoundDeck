@@ -65,11 +65,7 @@ impl<H: Clone + PartialEq> P<'_, H> {
     fn control_fill(&self, hit: &H, accent: bool, enabled: bool) -> (Color, Color) {
         let t = self.t;
         if !enabled {
-            return if accent {
-                (t.control_pressed, t.text_disabled)
-            } else {
-                (t.control_pressed, t.text_disabled)
-            };
+            return (t.control_pressed, t.text_disabled);
         }
         let pressed = self.ui.is_pressed(hit);
         let hover = self.ui.is_hover(hit);
@@ -174,13 +170,7 @@ impl<H: Clone + PartialEq> P<'_, H> {
         let track = Rect::new(x, cy - 10.0, 40.0, 20.0);
         let hover = self.ui.is_hover(&hit);
         let pressed = self.ui.is_pressed(&hit);
-        let knob_r = if pressed {
-            7.0
-        } else if hover {
-            7.0
-        } else {
-            6.0
-        };
+        let knob_r = if pressed || hover { 7.0 } else { 6.0 };
         if on {
             self.c
                 .fill_round(track, 10.0, if hover { t.accent_hover } else { t.accent });
@@ -241,16 +231,8 @@ impl<H: Clone + PartialEq> P<'_, H> {
     pub fn input_box(&self, r: Rect, focused: bool) {
         let t = self.t;
         self.c.fill_round(r, CONTROL_RADIUS, t.input);
-        self.c.stroke_round(
-            r,
-            CONTROL_RADIUS,
-            if focused {
-                t.control_stroke
-            } else {
-                t.control_stroke
-            },
-            1.0,
-        );
+        self.c
+            .stroke_round(r, CONTROL_RADIUS, t.control_stroke, 1.0);
         if focused {
             self.c.fill(
                 Rect::new(r.x + 1.0, r.bottom() - 2.0, r.w - 2.0, 2.0),

@@ -1,4 +1,4 @@
-# main と PR で、ビルド（警告ゼロ）とテストを確認する
+# main と PR で、C# 版と Rust 版のビルド（警告ゼロ）とテストを確認する
 name: CI
 
 on:
@@ -27,3 +27,27 @@ jobs:
 
       - name: ビルド (ARM64)
         run: dotnet build SoundDeck.slnx -c Release -p:Platform=ARM64
+
+  # Rust 版（rust/）。整形・テスト・警告ゼロのビルドを確認する
+  build-rust:
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: -Dwarnings
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: 整形の確認
+        run: cargo fmt --check
+
+      - name: テスト
+        run: cargo test --locked
+
+      - name: ビルド
+        run: cargo build --release --locked

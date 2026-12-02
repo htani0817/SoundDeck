@@ -47,7 +47,8 @@ pub fn register_class(proc: WNDPROC) {
             style: CS_HREDRAW | CS_VREDRAW,
             lpfnWndProc: proc,
             hInstance: instance.into(),
-            hIcon: LoadIconW(Some(instance.into()), PCWSTR(1 as *const u16)).unwrap_or_default(),
+            hIcon: LoadIconW(Some(instance.into()), crate::win::int_resource(1))
+                .unwrap_or_default(),
             hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
             lpszClassName: CLASS,
             ..Default::default()
