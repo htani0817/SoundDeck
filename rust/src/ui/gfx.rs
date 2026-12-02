@@ -4,6 +4,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Direct2D::Common::{
@@ -90,7 +91,7 @@ impl Rect {
     }
 
     /// 拡大率を掛けて、物理ピクセルの RECT にする。
-    pub fn to_px(&self, scale: f32) -> RECT {
+    pub fn to_px(self, scale: f32) -> RECT {
         RECT {
             left: (self.x * scale).round() as i32,
             top: (self.y * scale).round() as i32,
@@ -149,10 +150,13 @@ pub enum Align {
     Right,
 }
 
+/// 文字の書式の使い回し（フォント・大きさ・太さ → 書式と、はみ出したときの「…」）
+type FormatCache = RefCell<HashMap<(Font, u32, u16), (IDWriteTextFormat, IDWriteInlineObject)>>;
+
 struct Factories {
     d2d: ID2D1Factory,
     dwrite: IDWriteFactory,
-    formats: RefCell<HashMap<(Font, u32, u16), (IDWriteTextFormat, IDWriteInlineObject)>>,
+    formats: FormatCache,
 }
 
 thread_local! {
@@ -457,7 +461,7 @@ impl Canvas {
     pub fn image(&self, r: Rect, bgra: &[u8], size: u32, opacity: f32) {
         let key = bgra.as_ptr() as usize;
         let mut cache = self.bitmaps.borrow_mut();
-        if !cache.contains_key(&key) {
+        if let Entry::Vacant(slot) = cache.entry(key) {
             let props = D2D1_BITMAP_PROPERTIES {
                 pixelFormat: D2D1_PIXEL_FORMAT {
                     format: DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -480,7 +484,7 @@ impl Canvas {
             }) else {
                 return;
             };
-            cache.insert(key, bitmap);
+            slot.insert(bitmap);
         }
         if let Some(bitmap) = cache.get(&key) {
             // SAFETY: 描画中

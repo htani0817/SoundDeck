@@ -176,6 +176,9 @@ fn on_widget_event(event: WidgetEvent) {
     });
 }
 
+/// あとで UI スレッドで動かす処理
+type LaterJob = Box<dyn FnOnce(&mut App)>;
+
 pub struct App {
     pub main_hwnd: HWND,
     pub settings: AppSettings,
@@ -192,7 +195,7 @@ pub struct App {
     pub settings_window: Option<SettingsWindow>,
     pub theme: Theme,
     applied_theme: Option<(crate::core::settings::AppTheme, bool, [u32; 7])>,
-    later_jobs: HashMap<usize, Box<dyn FnOnce(&mut App)>>,
+    later_jobs: HashMap<usize, LaterJob>,
     next_later: usize,
 }
 

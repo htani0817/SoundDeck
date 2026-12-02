@@ -1,66 +1,41 @@
-﻿param(
-    # win-x64 か win-arm64
-    [ValidateSet('win-x64', 'win-arm64')]
-    [string]$Runtime = 'win-x64'
-)
-
+﻿# 2.0.0（rust/）の配布用 exe を作る。x64 だけ
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$projectFile = Join-Path $projectRoot 'src/SoundDeck.App/SoundDeck.App.csproj'
+$rustDir = Join-Path $projectRoot 'rust'
 $publishRoot = [System.IO.Path]::GetFullPath((Join-Path $projectRoot 'artifacts/publish'))
-$publishDirectory = [System.IO.Path]::GetFullPath((Join-Path $publishRoot $Runtime))
-$platform = if ($Runtime -eq 'win-arm64') { 'ARM64' } else { 'x64' }
 
-# 配布する exe の名前はバージョン入り（ARM64 は名前の末尾で見分ける）
-$version = ([xml](Get-Content -LiteralPath $projectFile -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-if (-not $version) {
-    throw "csproj から Version を読めませんでした: $projectFile"
+# ビルドの中間ファイルは Google ドライブで同期しない場所に置く
+$env:CARGO_TARGET_DIR = Join-Path $env:LOCALAPPDATA 'cargo-target\sounddeck'
+
+# 配布する exe の名前はバージョン入り。版は Cargo.toml の [package] の version から読む
+$cargoToml = Get-Content -LiteralPath (Join-Path $rustDir 'Cargo.toml') -Raw
+$match = [regex]::Match($cargoToml, '(?m)^version\s*=\s*"([^"]+)"')
+if (-not $match.Success) {
+    throw 'Cargo.toml から version を読めませんでした'
 }
-$suffix = if ($Runtime -eq 'win-arm64') { '-arm64' } else { '' }
-$releaseExe = Join-Path $publishRoot "SoundDeck-v$version$suffix.exe"
+$version = $match.Groups[1].Value
+$releaseExe = Join-Path $publishRoot "SoundDeck-v$version.exe"
 
-# このスクリプト専用の出力先以外は消さない
-if (-not $publishDirectory.StartsWith($publishRoot + [System.IO.Path]::DirectorySeparatorChar)) {
-    throw "想定外の出力先です: $publishDirectory"
-}
-
-# 前回の発行物が混ざらないよう、出力先だけを初期化する
-if (Test-Path -LiteralPath $publishDirectory) {
-    Remove-Item -LiteralPath $publishDirectory -Recurse -Force
-}
-
-Push-Location $projectRoot
+Push-Location $rustDir
 try {
-    # Windows App SDK も含めて exe 1 つにまとめる（初回起動時に %TEMP%\.net へ展開して動く）
-    & dotnet publish $projectFile `
-        --configuration Release `
-        --runtime $Runtime `
-        --self-contained true `
-        --output $publishDirectory `
-        --property:Platform=$platform `
-        --property:PublishSingleFile=true `
-        --property:IncludeAllContentForSelfExtract=true `
-        --property:IncludeNativeLibrariesForSelfExtract=true `
-        --property:EnableCompressionInSingleFile=true `
-        --nologo
-
+    & cargo build --release --locked
     if ($LASTEXITCODE -ne 0) {
-        throw "dotnet publish が失敗しました (終了コード $LASTEXITCODE)"
+        throw "cargo build が失敗しました (終了コード $LASTEXITCODE)"
     }
 }
 finally {
     Pop-Location
 }
 
-$executable = Join-Path $publishDirectory 'SoundDeck.exe'
+$executable = Join-Path $env:CARGO_TARGET_DIR 'release\SoundDeck.exe'
 if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
     throw "SoundDeck.exe が見つかりません: $executable"
 }
 
+New-Item -ItemType Directory -Force $publishRoot | Out-Null
 Copy-Item -LiteralPath $executable -Destination $releaseExe -Force
 
 $sizeMiB = [Math]::Round((Get-Item -LiteralPath $releaseExe).Length / 1MB, 2)
-Write-Host "発行先: $publishDirectory"
 Write-Host "配布用: $releaseExe ($sizeMiB MiB)"

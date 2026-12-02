@@ -61,6 +61,8 @@ pub struct Snapshot {
 }
 
 /// プロファイルを当てるときの 1 つ 1 つの操作。
+// 名前は C# 版の操作の名前に合わせている（すべて Set で始まる）
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     SetDefault {

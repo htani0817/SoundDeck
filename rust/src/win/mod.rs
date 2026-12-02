@@ -28,6 +28,11 @@ use windows::core::{HSTRING, PCSTR, PCWSTR, w};
 
 use crate::core::settings::AppTheme;
 
+/// リソースを番号で指す（MAKEINTRESOURCEW と同じ。番号をそのまま文字列のポインタの値にする）。
+pub fn int_resource(id: u16) -> PCWSTR {
+    PCWSTR(id as usize as *const u16)
+}
+
 pub fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
