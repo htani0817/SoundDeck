@@ -1,0 +1,10 @@
+# ワークフローで SHA に固定した Actions の更新を、月 1 回、1 つの PR にまとめて受け取る
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
